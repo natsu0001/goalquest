@@ -1,4 +1,5 @@
 import { Router } from "express";
+import taskRouter from "./task.routes";
 
 const router = Router();
 
@@ -9,5 +10,7 @@ router.get("/health", (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+router.use("/tasks", taskRouter);
 
 export default router;
