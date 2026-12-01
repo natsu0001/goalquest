@@ -11,31 +11,38 @@ import {
 import type {
   CreateTaskInput,
   UpdateTaskInput,
+  TaskFilters,
 } from "../types/task";
 
-export function getTasks(
+export async function getTasks(
   req: Request,
   res: Response,
   next: NextFunction
-) {
+): Promise<void> {
   try {
-    const tasks = getAllTasks({
-      search: typeof req.query.search === "string"
-        ? req.query.search
-        : undefined,
+    const filters: TaskFilters = {
+      search:
+        typeof req.query.search === "string"
+          ? req.query.search
+          : undefined,
 
-      status: typeof req.query.status === "string"
-        ? req.query.status
-        : undefined,
+      status:
+        typeof req.query.status === "string"
+          ? (req.query.status as TaskFilters["status"])
+          : undefined,
 
-      sort: typeof req.query.sort === "string"
-        ? req.query.sort
-        : undefined,
+      sort:
+        typeof req.query.sort === "string"
+          ? (req.query.sort as TaskFilters["sort"])
+          : undefined,
 
-      order: typeof req.query.order === "string"
-        ? req.query.order
-        : undefined,
-    });
+      order:
+        typeof req.query.order === "string"
+          ? (req.query.order as TaskFilters["order"])
+          : undefined,
+    };
+
+    const tasks = await getAllTasks(filters);
 
     res.status(200).json({
       success: true,
@@ -47,13 +54,13 @@ export function getTasks(
   }
 }
 
-export function getTask(
+export async function getTask(
   req: Request,
   res: Response,
   next: NextFunction
-) {
+): Promise<void> {
   try {
-    const task = getTaskById(String(req.params.id));
+    const task = await getTaskById(String(req.params.id));
 
     res.status(200).json({
       success: true,
@@ -64,13 +71,13 @@ export function getTask(
   }
 }
 
-export function postTask(
+export async function postTask(
   req: Request,
   res: Response,
   next: NextFunction
-) {
+): Promise<void> {
   try {
-    const task = createTask(req.body as CreateTaskInput);
+    const task = await createTask(req.body as CreateTaskInput);
 
     res.status(201).json({
       success: true,
@@ -82,13 +89,13 @@ export function postTask(
   }
 }
 
-export function patchTask(
+export async function patchTask(
   req: Request,
   res: Response,
   next: NextFunction
-) {
+): Promise<void> {
   try {
-    const task = updateTask(
+    const task = await updateTask(
       String(req.params.id),
       req.body as UpdateTaskInput
     );
@@ -103,13 +110,13 @@ export function patchTask(
   }
 }
 
-export function removeTask(
+export async function removeTask(
   req: Request,
   res: Response,
   next: NextFunction
-) {
+): Promise<void> {
   try {
-    const task = deleteTask(String(req.params.id));
+    const task = await deleteTask(String(req.params.id));
 
     res.status(200).json({
       success: true,

@@ -4,7 +4,7 @@ export type TaskPriority = "low" | "medium" | "high";
 
 export interface Task {
   id: string;
-  user_id: string;
+  user_id: string | null;
   title: string;
   description: string;
   status: TaskStatus;
@@ -27,4 +27,11 @@ export interface UpdateTaskInput {
   status?: TaskStatus;
   priority?: TaskPriority;
   due_date?: string | null;
+}
+
+export interface TaskFilters {
+  search?: string;
+  status?: TaskStatus;
+  sort?: "created_at" | "updated_at" | "due_date";
+  order?: "asc" | "desc";
 }

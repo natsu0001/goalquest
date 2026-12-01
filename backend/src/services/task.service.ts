@@ -1,182 +1,150 @@
-import { randomUUID } from "node:crypto";
-import type {
-  Task,
-  TaskStatus,
-  TaskPriority,
-  CreateTaskInput,
-  UpdateTaskInput,
-} from "../types/task";
+import { supabase } from "../config/supabase";
 import { ApiError } from "../utils/api-error";
 
-let tasks: Task[] = [
-  {
-    id: randomUUID(),
-    user_id: "demo-user",
-    title: "Learn React fundamentals",
-    description: "Understand components, props and hooks.",
-    status: "in_progress",
-    priority: "high",
-    due_date: "2026-11-28",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: randomUUID(),
-    user_id: "demo-user",
-    title: "Build Express REST API",
-    description: "Implement task CRUD endpoints.",
-    status: "pending",
-    priority: "high",
-    due_date: "2026-11-28",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-];
+import type {
+  Task,
+  CreateTaskInput,
+  UpdateTaskInput,
+  TaskFilters,
+} from "../types/task";
 
-const validStatuses: TaskStatus[] = [
-  "pending",
-  "in_progress",
-  "completed",
-];
-
-const validPriorities: TaskPriority[] = [
-  "low",
-  "medium",
-  "high",
-];
-
-export function getAllTasks(filters: {
-  search?: string;
-  status?: string;
-  sort?: string;
-  order?: string;
-}) {
-  let result = [...tasks];
-
-  if (filters.search) {
-    const search = filters.search.toLowerCase();
-
-    result = result.filter(
-      (task) =>
-        task.title.toLowerCase().includes(search) ||
-        task.description.toLowerCase().includes(search)
-    );
+function handleDatabaseError(error: {
+  message: string;
+  code?: string;
+}): never {
+  if (error.code === "23514" || error.code === "23502") {
+    throw new ApiError(400, error.message);
   }
 
-  if (filters.status) {
-    result = result.filter(
-      (task) => task.status === filters.status
-    );
-  }
-
-  if (
-    filters.sort === "created_at" ||
-    filters.sort === "updated_at" ||
-    filters.sort === "due_date"
-  ) {
-    const sortKey = filters.sort;
-    const direction = filters.order === "asc" ? 1 : -1;
-
-    result.sort((a, b) => {
-      const first = a[sortKey] ?? "";
-      const second = b[sortKey] ?? "";
-
-      return first.localeCompare(second) * direction;
-    });
-  }
-
-  return result;
+  throw new ApiError(500, error.message);
 }
 
-export function getTaskById(id: string) {
-  const task = tasks.find((item) => item.id === id);
+export async function getAllTasks(
+  filters: TaskFilters = {}
+): Promise<Task[]> {
+  const {
+    search,
+    status,
+    sort = "created_at",
+    order = "desc",
+  } = filters;
 
-  if (!task) {
+  let query = supabase
+    .from("tasks")
+    .select("*")
+    .is("user_id", null);
+
+  if (search) {
+    query = query.ilike("title", `%${search}%`);
+  }
+
+  if (status) {
+    query = query.eq("status", status);
+  }
+
+  query = query.order(sort, {
+    ascending: order === "asc",
+    nullsFirst: false,
+  });
+
+  const { data, error } = await query;
+
+  if (error) handleDatabaseError(error);
+
+  return data as Task[];
+}
+
+export async function getTaskById(id: string): Promise<Task> {
+  const { data, error } = await supabase
+    .from("tasks")
+    .select("*")
+    .eq("id", id)
+    .is("user_id", null)
+    .maybeSingle();
+
+  if (error) handleDatabaseError(error);
+
+  if (!data) {
     throw new ApiError(404, "Task not found");
   }
 
-  return task;
+  return data as Task;
 }
 
-export function createTask(input: CreateTaskInput) {
-  if (typeof input.title !== "string" || !input.title.trim()) {
-    throw new ApiError(400, "Task title is required");
+export async function createTask(
+  input: CreateTaskInput
+): Promise<Task> {
+  const title = input.title?.trim();
+
+  if (!title || title.length > 100) {
+    throw new ApiError(400, "Title must contain 1-100 characters");
   }
 
-  if (input.title.trim().length > 100) {
-    throw new ApiError(400, "Task title cannot exceed 100 characters");
-  }
+  const { data, error } = await supabase
+    .from("tasks")
+    .insert({
+      user_id: null,
+      title,
+      description: input.description ?? "",
+      priority: input.priority ?? "medium",
+      due_date: input.due_date ?? null,
+    })
+    .select("*")
+    .single();
 
-  if (
-    input.priority !== undefined &&
-    !validPriorities.includes(input.priority)
-  ) {
-    throw new ApiError(400, "Invalid task priority");
-  }
+  if (error) handleDatabaseError(error);
 
-  const now = new Date().toISOString();
-
-  const task: Task = {
-    id: randomUUID(),
-    user_id: "demo-user",
-    title: input.title.trim(),
-    description: input.description?.trim() ?? "",
-    status: "pending",
-    priority: input.priority ?? "medium",
-    due_date: input.due_date ?? null,
-    created_at: now,
-    updated_at: now,
-  };
-
-  tasks.unshift(task);
-
-  return task;
+  return data as Task;
 }
 
-export function updateTask(id: string, input: UpdateTaskInput) {
-  const task = getTaskById(id);
-
+export async function updateTask(
+  id: string,
+  input: UpdateTaskInput
+): Promise<Task> {
   if (input.title !== undefined) {
-    if (typeof input.title !== "string" || !input.title.trim()) {
-      throw new ApiError(400, "Task title cannot be empty");
+    const title = input.title.trim();
+
+    if (!title || title.length > 100) {
+      throw new ApiError(400, "Title must contain 1-100 characters");
     }
 
-    if (input.title.trim().length > 100) {
-      throw new ApiError(400, "Task title cannot exceed 100 characters");
-    }
+    input = { ...input, title };
   }
 
-  if (
-    input.status !== undefined &&
-    !validStatuses.includes(input.status)
-  ) {
-    throw new ApiError(400, "Invalid task status");
+  const { data, error } = await supabase
+    .from("tasks")
+    .update({
+      ...input,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .is("user_id", null)
+    .select("*")
+    .maybeSingle();
+
+  if (error) handleDatabaseError(error);
+
+  if (!data) {
+    throw new ApiError(404, "Task not found");
   }
 
-  if (
-    input.priority !== undefined &&
-    !validPriorities.includes(input.priority)
-  ) {
-    throw new ApiError(400, "Invalid task priority");
-  }
-
-  if (input.description !== undefined && typeof input.description !== "string") {
-    throw new ApiError(400, "Description must be text");
-  }
-
-  Object.assign(task, input, {
-    title: input.title?.trim() ?? task.title,
-    description: input.description?.trim() ?? task.description,
-    updated_at: new Date().toISOString(),
-  });
-
-  return task;
+  return data as Task;
 }
 
-export function deleteTask(id: string) {
-  const task = getTaskById(id);
+export async function deleteTask(id: string): Promise<Task> {
+  const { data, error } = await supabase
+    .from("tasks")
+    .delete()
+    .eq("id", id)
+    .is("user_id", null)
+    .select("*")
+    .maybeSingle();
 
-  tasks = tasks.filter((item) => item.id !== id);
+  if (error) handleDatabaseError(error);
 
-  return task;
+  if (!data) {
+    throw new ApiError(404, "Task not found");
+  }
+
+  return data as Task;
 }
