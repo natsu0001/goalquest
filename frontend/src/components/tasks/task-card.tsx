@@ -35,10 +35,12 @@ export default function TaskCard({ task, onToggle }: TaskCardProps) {
       <div className="task-date">
         <span>DUE DATE</span>
         <strong>
-          {new Date(`${task.dueDate}T00:00:00`).toLocaleDateString("en-IN", {
-            day: "numeric",
-            month: "short",
-          })}
+        {task.dueDate
+  ? new Date(`${task.dueDate}T00:00:00`).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+    })
+  : "No due date"}
         </strong>
       </div>
     </article>

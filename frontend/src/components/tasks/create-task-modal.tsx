@@ -1,11 +1,18 @@
+
 "use client";
+
 import { useState } from "react";
-import type {  FormEvent } from "react";
+import type { FormEvent } from "react";
 import type { Task, TaskPriority } from "@/types/task";
 
 interface CreateTaskModalProps {
   onClose: () => void;
-  onCreate: (task: Task) => void;
+  onCreate: (task: {
+    title: string;
+    description: string;
+    priority: TaskPriority;
+    due_date: string | null;
+  }) => Promise<void>;
 }
 
 export default function CreateTaskModal({
@@ -16,24 +23,33 @@ export default function CreateTaskModal({
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<TaskPriority>("medium");
   const [dueDate, setDueDate] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!title.trim()) return;
 
-    const newTask: Task = {
-      id: crypto.randomUUID(),
-      title: title.trim(),
-      description: description.trim(),
-      priority,
-      dueDate: dueDate || new Date().toISOString().slice(0, 10),
-      status: "pending",
-      createdAt: new Date().toISOString().slice(0, 10),
-    };
+    setLoading(true);
+    setError("");
 
-    onCreate(newTask);
-    onClose();
+    try {
+      await onCreate({
+        title: title.trim(),
+        description: description.trim(),
+        priority,
+        due_date: dueDate || null,
+      });
+
+      onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to create task"
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -51,7 +67,12 @@ export default function CreateTaskModal({
             <h2 id="modal-title">Create a task</h2>
           </div>
 
-          <button className="close-button" onClick={onClose} type="button">
+          <button
+            className="close-button"
+            onClick={onClose}
+            type="button"
+            disabled={loading}
+          >
             ×
           </button>
         </div>
@@ -104,17 +125,24 @@ export default function CreateTaskModal({
             </label>
           </div>
 
+          {error && <p className="text-red-500">{error}</p>}
+
           <div className="modal-actions">
             <button
               className="secondary-button"
               onClick={onClose}
               type="button"
+              disabled={loading}
             >
               Cancel
             </button>
 
-            <button className="primary-button" type="submit">
-              Create task
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={loading}
+            >
+              {loading ? "Creating..." : "Create task"}
             </button>
           </div>
         </form>

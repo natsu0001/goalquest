@@ -1,5 +1,5 @@
 import { Router } from "express";
-
+import { requireAuth } from "../middleware/auth.middleware";
 import {
   getTasks,
   getTask,
@@ -9,6 +9,8 @@ import {
 } from "../controllers/task.controller";
 
 const router = Router();
+
+router.use(requireAuth);
 
 router.get("/", getTasks);
 router.get("/:id", getTask);
